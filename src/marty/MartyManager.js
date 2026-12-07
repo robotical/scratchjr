@@ -13,6 +13,9 @@ class MartyManager {
     }
 
     removeMarty(marty) {
+        if (Prims.martyBlocks === marty.blocks) {
+            Prims.martyBlocks = null;
+        }
         if (marty.blocks && typeof marty.blocks.destroy === 'function') {
             marty.blocks.destroy();
         }

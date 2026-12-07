@@ -36,10 +36,9 @@ vi.mock('@/utils/lib', () => ({
 
 describe('Marty movement blocks', () => {
     let Prims;
-    let MartyBlocks;
+    let martyManager;
     let mockMarty;
     let consoleSpy;
-    let appManager;
 
     beforeEach(async () => {
         vi.resetModules();
@@ -49,24 +48,39 @@ describe('Marty movement blocks', () => {
         global.document = { documentElement: {} };
         consoleSpy = vi.spyOn(console, 'log').mockImplementation(noop);
 
-        const [primsModule, martyBlocksModule] = await Promise.all([
+        const [primsModule, { default: MartyManager }] = await Promise.all([
             import('@/editor/engine/Prims.js'),
-            import('@/marty/MartyBlocks.js')
+            import('@/marty/MartyManager.js')
         ]);
         Prims = primsModule.default;
-        MartyBlocks = martyBlocksModule.default;
         Prims.init();
 
-        appManager = new ApplicationManagerMock();
+        const appManager = new ApplicationManagerMock();
         window.applicationManager = appManager;
         mockMarty = createMartyFromApplicationManagerMock(appManager);
-        Prims.martyBlocks = new MartyBlocks(mockMarty);
+        martyManager = new MartyManager();
+        martyManager.addMarty(mockMarty);
+        martyManager.wireMartyWithBlocks(mockMarty.id);
     });
 
     afterEach(() => {
-        consoleSpy.mockRestore();
-        vi.runAllTimers();
+        mockMarty.blocks.destroy();
         vi.useRealTimers();
+        consoleSpy.mockRestore();
+    });
+
+    it('runs the same forward block virtually after Marty disconnects', () => {
+        const forward = buildBlocks([['martyStepForward', 1]]);
+        const sprite = new TestSprite();
+
+        runScript(Prims, forward, sprite);
+        expect(sentCommands(mockMarty)).toEqual(['traj/step/1/?moveTime=1500&stepLength=25']);
+        expect(sprite.ycoor).toBeCloseTo(-12.5);
+
+        martyManager.removeMarty(mockMarty);
+        runScript(Prims, forward, sprite);
+        expect(sprite.ycoor).toBeCloseTo(-25);
+        expect(mockMarty.sendRestMessage).toHaveBeenCalledTimes(1);
     });
 
     it('keeps one-to-one steps for a simple walk cycle', () => {
@@ -239,6 +253,7 @@ class TestSprite {
 
 function createMartyFromApplicationManagerMock(appManager) {
     const raft = appManager.getTheCurrentlySelectedDeviceOrFirstOfItsKind('Marty');
+    raft.id = 'marty-1';
     raft.sendRestMessage = vi.fn();
     raft.getRaftVersion = () => '2.0.0';
     raft.publishedDataAnalyser = {
@@ -266,7 +281,8 @@ function createMartyFromApplicationManagerMock(appManager) {
                 low: 'noise-low'
             }
         },
-        on: vi.fn()
+        on: vi.fn(),
+        removeListener: vi.fn()
     };
     return raft;
 }
