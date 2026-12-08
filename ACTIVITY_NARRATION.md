@@ -1,7 +1,6 @@
 # Activity narration
 
-Activity instructions use the same Azure endpoint, voice settings and persistent
-server cache as MartyBlocks 4.0.80. No Azure credentials are included in Blocks Jr.
+Activity instructions use the same published-passage catalogue and persistent Azure audio cache as MartyBlocks. Blocks Jr sends the editor integration key, published activity ID, one-based step, passage ID and locale. The displayed text stays available to both fallback voices. Roll out the backend with exact-match compatibility for released clients before updating the editor. See [the backend narration contract](https://github.com/robotical/appv2-analytics-server/blob/838b27d24d0bf15cf11a2cc244b61a8e2db1251a/ACTIVITY_NARRATION.md).
 
 The activity toolbar keeps its device Read aloud control and shows a Marty icon
 when a verified physical Marty is available. With multiple Martys, the selected

@@ -54,7 +54,9 @@ export default class TutorialEngine {
                     break;
                 case "readAloud":
                     const textToRead = step.instructionActions.find(action => action.type === "ShowInstructorText" || action.type === "ShowInstructorImage").text;
-                    TutorialUI.showReadAloudButton(textToRead);
+                    TutorialUI.showReadAloudButton(textToRead, {
+                        externalActivityId: this.tutorial.id, stepId: this.currentStep + 1
+                    });
                     break;
                 default:
                     break;

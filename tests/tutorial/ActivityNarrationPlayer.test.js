@@ -75,7 +75,7 @@ describe('activity narration ownership', () => {
     test('streams the entire narration through the robot profile and supports stop', async () => {
         const text = 'Read all these instructions. '.repeat(20);
         await player.play(raft, text, 'en', states);
-        expect(player.load).toHaveBeenCalledWith(text, 'en', expect.any(Object));
+        expect(player.load).toHaveBeenCalledWith(text, 'en', expect.any(Object), undefined);
         expect(player.encode).toHaveBeenCalledWith({duration: 3}, raft);
         expect(raft.streamAudio).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), true, 3000);
         expect(states).toHaveBeenLastCalledWith('speaking');
@@ -222,7 +222,7 @@ describe('activity narration ownership', () => {
         expect(context.resume).toHaveBeenCalledTimes(1);
         expect(player.load).not.toHaveBeenCalled();
         await playing;
-        expect(player.load).toHaveBeenCalledWith('Γεια σου', 'el', expect.any(Object));
+        expect(player.load).toHaveBeenCalledWith('Γεια σου', 'el', expect.any(Object), undefined);
         expect(source.start).toHaveBeenCalledTimes(1);
         expect(player.encode).not.toHaveBeenCalled();
         expect(raft.sendRestMessage).not.toHaveBeenCalled();

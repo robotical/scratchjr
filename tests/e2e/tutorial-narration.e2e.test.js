@@ -63,7 +63,11 @@ async function openActivity () {
             'Access-Control-Allow-Headers': 'Content-Type'};
         await page.setRequestInterception(true);
         page.on('request', request => {
-            if (!request.url().endsWith('/activity-narration')) { request.continue(); return; }
+            if (!request.url().endsWith('/activity-narration')) {
+                if (/^https?:/.test(request.url()) && !request.url().startsWith(host + '/')) request.abort();
+                else request.continue();
+                return;
+            }
             if (request.method() === 'OPTIONS') { request.respond({status: 204, headers}); return; }
             requests.push(JSON.parse(request.postData()));
             if (control.mode === 'pending') { control.held = request; return; }
@@ -102,7 +106,8 @@ describe('activity Azure narration', () => {
             expect(events[1]).toMatchObject({clearExisting: true, duration: 6000});
             expect(events[1].streamBytes).toBeGreaterThan(1000);
             expect(requests).toHaveLength(1);
-            expect(requests[0].text).not.toMatch(/<[^>]+>/);
+            expect(requests[0]).toEqual({integrationKey: 'robotical-martyblocks-jr-current',
+                externalActivityId: 'marty-jr-blocks-1', stepId: 1, passageId: expect.stringMatching(/^[a-f0-9]{32}$/), locale: 'en'});
 
             await frame.click('#tutorialReadAloud');
             await frame.waitForFunction(() => window.deviceAudioStarts === 1);
@@ -134,7 +139,10 @@ describe('activity Azure narration', () => {
             await frame.click('#tutorialReadAloud');
             await frame.waitForFunction(() => window.normalSpeech.length === 1);
             expect(requests).toHaveLength(2);
-            expect(await frame.evaluate(() => window.normalSpeech[0].text)).toBe(requests[1].text);
+            expect(requests[1].stepId).toBe(2);
+            const displayed = await frame.$eval('#speechBubbleImage', el => el.innerText.trim()) ||
+                await frame.$eval('#speechBubbleText', el => el.innerText.trim());
+            expect(await frame.evaluate(() => window.normalSpeech[0].text)).toBe(displayed);
             expect(await frame.$$('[role="alert"]')).toHaveLength(0);
             await frame.click('#nextStep');
             expect(await frame.$eval('#tutorialReadAloud', button => button.getAttribute('aria-pressed'))).toBe('false');

@@ -97,8 +97,8 @@ export default class TutorialUI {
         return this.narration.playDevice();
     }
 
-    static showReadAloudButton(textToRead) {
-        this.narration.show(stripHtml(textToRead || '').trim());
+    static showReadAloudButton(textToRead, step) {
+        this.narration.show(stripHtml(textToRead || '').trim(), step);
     }
 
     static hideReadAloudButton() {

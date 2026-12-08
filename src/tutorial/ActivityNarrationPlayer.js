@@ -1,3 +1,4 @@
+import md5 from 'crypto-js/md5';
 // Playback lifecycle ported from MartyBlocks 4.0.80; host and encoder adapters are local.
 /* global AbortController */
 import {getApplicationManager} from '../utils/host-raft-lookup';
@@ -48,13 +49,21 @@ const decodeAudio = async (buffer, playbackContext = null) => {
     }
 };
 
-const loadAudio = async (text, locale, signal) => {
-    const key = JSON.stringify([text, locale]);
+const loadAudio = async (text, locale, signal, step) => {
+    if (!step || !step.externalActivityId) throw new Error('No published activity selected');
+    const key = JSON.stringify({
+        integrationKey: 'robotical-martyblocks-jr-current',
+        externalActivityId: step.externalActivityId,
+        stepId: step.stepId,
+        passageId: md5(text.replace(/\s+/g, ' ').trim()).toString(),
+        locale
+    });
     if (audioCache.has(key)) return audioCache.get(key).slice(0);
     const response = await fetch(NARRATION_URL, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({text, locale}),
+        credentials: 'omit',
+        body: key,
         signal
     });
     if (!response.ok) throw new Error(`Narration request failed (${response.status})`);
@@ -184,11 +193,11 @@ export class ActivityNarrationPlayer {
         this.stopping = null;
     }
 
-    playOnDevice (text, locale, onState) {
-        return this.play(null, text, locale, onState, true);
+    playOnDevice (text, locale, onState, step) {
+        return this.play(null, text, locale, onState, true, step);
     }
 
-    async play (raft, text, locale, onState, onDevice = false) {
+    async play (raft, text, locale, onState, onDevice = false, step) {
         const stopping = this.stop();
         if (!onDevice && (!raft || !ownsMarty(raft))) throw abortError();
         const run = {raft, controller: new AbortController(), onState, started: false, timer: null};
@@ -235,7 +244,7 @@ export class ActivityNarrationPlayer {
             check();
             let audio;
             try {
-                const buffer = await untilCancelled(this.load(text, locale, run.controller.signal),
+                const buffer = await untilCancelled(this.load(text, locale, run.controller.signal, step),
                     run.controller.signal);
                 check();
                 audio = await untilCancelled(onDevice ? this.decode(buffer, run.context) : this.decode(buffer),

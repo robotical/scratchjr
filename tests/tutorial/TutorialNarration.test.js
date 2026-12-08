@@ -73,9 +73,10 @@ describe('activity narration controls', () => {
     it('starts device playback in the displayed locale and exposes a Stop action while loading', async () => {
         locale = 'el';
         controls.reconcileConnection();
-        controls.show('Γεια σου');
+        const step = {externalActivityId: 'published-fixture', stepId: 2};
+        controls.show('Γεια σου', step);
         await controls.playDevice();
-        expect(player.playOnDevice).toHaveBeenCalledWith('Γεια σου', 'el', controls.onDeviceState);
+        expect(player.playOnDevice).toHaveBeenCalledWith('Γεια σου', 'el', controls.onDeviceState, step);
         expect(buttons['#tutorialReadAloud'].attributes).toMatchObject({
             'aria-busy': 'true', 'aria-pressed': 'true', 'aria-label': 'Stop reading'
         });
@@ -120,7 +121,7 @@ describe('activity narration controls', () => {
         controls.setText('Here is a hint');
         expect(current).toBeNull();
         await controls.playDevice();
-        expect(player.playOnDevice).toHaveBeenLastCalledWith('Here is a hint', 'en', controls.onDeviceState);
+        expect(player.playOnDevice).toHaveBeenLastCalledWith('Here is a hint', 'en', controls.onDeviceState, undefined);
         controls.hide();
         expect(current).toBeNull();
         expect(buttons['#tutorialAudioControls'].hidden).toBe(true);
@@ -133,7 +134,7 @@ describe('activity narration controls', () => {
         vi.advanceTimersByTime(500);
         expect(current).toBeNull();
         await controls.playDevice();
-        expect(player.playOnDevice).toHaveBeenLastCalledWith('Hello', 'fr', controls.onDeviceState);
+        expect(player.playOnDevice).toHaveBeenLastCalledWith('Hello', 'fr', controls.onDeviceState, undefined);
     });
 
     it('stops in the background and removes its polling and click handlers on page exit', async () => {

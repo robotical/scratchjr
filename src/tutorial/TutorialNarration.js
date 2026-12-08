@@ -66,13 +66,15 @@ export default class TutorialNarration {
         this.render();
     }
 
-    show (text) {
+    show (text, step) {
+        this.step = step;
         this.enabled = true;
         this.setText(text);
     }
 
     hide () {
         this.enabled = false;
+        this.step = null;
         this.stop();
         this.setText('');
     }
@@ -91,7 +93,7 @@ export default class TutorialNarration {
         }
         if (!this.enabled || !this.text) return;
         try {
-            await this.player.playOnDevice(this.text, this.locale, this.onDeviceState);
+            await this.player.playOnDevice(this.text, this.locale, this.onDeviceState, this.step);
         } catch (error) {
             if (error.name !== 'AbortError') warn('Device narration unavailable:', error.message);
         }
@@ -105,7 +107,7 @@ export default class TutorialNarration {
         this.reconcileConnection();
         if (!this.enabled || !this.text || !this.raft) return;
         try {
-            await this.player.play(this.raft, this.text, this.locale, this.onMartyState);
+            await this.player.play(this.raft, this.text, this.locale, this.onMartyState, false, this.step);
         } catch (error) {
             if (error.name !== 'AbortError') warn('Marty narration unavailable:', error.message);
         }
