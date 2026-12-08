@@ -11,7 +11,7 @@ describe('MicroBitWebBluetooth', () => {
     });
 
     afterEach(() => {
-        vi.runOnlyPendingTimers();
+        vi.clearAllTimers();
         vi.useRealTimers();
         vi.unstubAllGlobals();
     });
@@ -51,6 +51,50 @@ describe('MicroBitWebBluetooth', () => {
         expect(microBit.receiveTimeoutId).not.toBe(null);
     });
 
+    it('keeps the board usable across a notification gap and receives subsequent readings', async () => {
+        const microBit = new MicroBitWebBluetooth();
+        const server = {connected: true, disconnect: vi.fn()};
+        const rx = {startNotifications: vi.fn().mockResolvedValue(undefined)};
+        microBit.server = server;
+        microBit.rxCharacteristic = rx;
+        microBit.txCharacteristic = {writeValueWithResponse: vi.fn().mockResolvedValue(undefined)};
+        const listener = vi.fn();
+        microBit.addSensorListener(listener);
+        const packet = new DataView(new Uint8Array(10).buffer);
+        microBit.handleSensorData(packet);
+
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(rx.startNotifications).toHaveBeenCalledTimes(1);
+        expect(server.disconnect).not.toHaveBeenCalled();
+        await expect(microBit.displayText('A')).resolves.toBe(true);
+        microBit.handleCharacteristicValueChanged({target: {value: packet}});
+        expect(listener).toHaveBeenCalledTimes(2);
+        expect(microBit.isConnected()).toBe(true);
+    });
+
+    it('retries failed subscriptions and drops pending recovery work on real link loss', async () => {
+        const microBit = new MicroBitWebBluetooth();
+        let finishRecovery;
+        const rx = {
+            removeEventListener: vi.fn(),
+            startNotifications: vi.fn()
+                .mockRejectedValueOnce(new Error('not ready'))
+                .mockImplementationOnce(() => new Promise(resolve => { finishRecovery = resolve; }))
+        };
+        microBit.server = {connected: true, disconnect: vi.fn()};
+        microBit.rxCharacteristic = rx;
+        microBit.resetReceiveTimeout();
+        await vi.advanceTimersByTimeAsync(4500 + 15000);
+        expect(rx.startNotifications).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(30000);
+        expect(rx.startNotifications).toHaveBeenCalledTimes(2);
+        microBit.handleGattServerDisconnected();
+        finishRecovery();
+        await vi.advanceTimersByTimeAsync(30000);
+        expect(microBit.receiveTimeoutId).toBe(null);
+        expect(microBit.isConnected()).toBe(false);
+    });
+
     it('sends display commands with the expected command byte prefix', async () => {
         const microBit = new MicroBitWebBluetooth();
         const writeValueWithResponse = vi.fn(() => Promise.resolve());
@@ -64,6 +108,51 @@ describe('MicroBitWebBluetooth', () => {
         expect(writeValueWithResponse).toHaveBeenCalledWith(new Uint8Array([0x82, 10, 31, 31, 14, 4]));
         expect(microBit.busy).toBe(false);
         expect(microBit.busyTimeoutId).toBe(null);
+    });
+
+    it('reconnects the selected board and resumes notifications after a native link loss', async () => {
+        window.__roboticalNativeBleBridge = true;
+        const microBit = new MicroBitWebBluetooth();
+        const server = {connected: false, connect: vi.fn(async () => { server.connected = true; })};
+        const rx = {startNotifications: vi.fn().mockResolvedValue(undefined)};
+        microBit.server = server;
+        microBit.rxCharacteristic = rx;
+        microBit.txCharacteristic = {};
+        const disconnected = vi.fn();
+        microBit.addDisconnectListener(disconnected);
+        microBit.handleGattServerDisconnected();
+        expect(microBit.isConnected()).toBe(false);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(server.connect).toHaveBeenCalledOnce();
+        expect(rx.startNotifications).toHaveBeenCalledOnce();
+        expect(microBit.isConnected()).toBe(true);
+        expect(disconnected).not.toHaveBeenCalled();
+    });
+
+    it.each(['timeout', 'user disconnect'])('cancels a pending native reconnect on %s', async reason => {
+        window.__roboticalNativeBleBridge = true;
+        const microBit = new MicroBitWebBluetooth();
+        let finishConnect;
+        const server = {
+            connected: false,
+            connect: () => new Promise(resolve => { finishConnect = resolve; }),
+            disconnect: vi.fn()
+        };
+        const rx = {startNotifications: vi.fn(), stopNotifications: vi.fn(), removeEventListener: vi.fn()};
+        microBit.server = server;
+        microBit.rxCharacteristic = rx;
+        microBit.txCharacteristic = {};
+        const disconnected = vi.fn();
+        microBit.addDisconnectListener(disconnected);
+        microBit.handleGattServerDisconnected();
+        if (reason === 'user disconnect') microBit.disconnect();
+        await vi.advanceTimersByTimeAsync(6000);
+        finishConnect();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(server.disconnect).toHaveBeenCalledOnce();
+        expect(rx.startNotifications).not.toHaveBeenCalled();
+        expect(disconnected).toHaveBeenCalledOnce();
+        expect(microBit.isConnected()).toBe(false);
     });
 
     it('cleans up direct disconnects without leaking rejected stopNotifications calls', async () => {

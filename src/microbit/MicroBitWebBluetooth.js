@@ -10,6 +10,8 @@ const BLEUUID = {
 };
 
 const BLE_DATA_TIMEOUT_MS = 4500;
+const BLE_NOTIFICATION_RETRY_MS = 15000;
+const BLE_RECONNECT_TIMEOUT_MS = 6000;
 const BLE_BUSY_TIMEOUT_MS = 5000;
 
 export function isMicroBitWebBluetoothSupported () {
@@ -55,6 +57,8 @@ export default class MicroBitWebBluetooth {
         this.sensorListeners = new Set();
         this.disconnectListeners = new Set();
         this.receiveTimeoutId = null;
+        this.recoveringCharacteristic = null;
+        this.reconnectTimeoutId = null;
         this.busy = false;
         this.busyTimeoutId = null;
         this.didEmitDisconnect = false;
@@ -112,6 +116,9 @@ export default class MicroBitWebBluetooth {
     }
 
     disconnect () {
+        const reconnecting = this.reconnectTimeoutId !== null;
+        window.clearTimeout(this.reconnectTimeoutId);
+        this.reconnectTimeoutId = null;
         this.clearReceiveTimeout();
         this.clearBusyTimeout();
         this.busy = false;
@@ -135,7 +142,7 @@ export default class MicroBitWebBluetooth {
             this.device.removeEventListener('gattserverdisconnected', this.handleGattServerDisconnected);
         }
 
-        if (this.server && this.server.connected) {
+        if (this.server && (this.server.connected || reconnecting)) {
             this.server.disconnect();
         }
 
@@ -146,7 +153,7 @@ export default class MicroBitWebBluetooth {
     }
 
     isConnected () {
-        return !!(this.server && this.server.connected);
+        return !!(this.server && this.server.connected && this.reconnectTimeoutId === null);
     }
 
     getFriendlyName () {
@@ -251,11 +258,35 @@ export default class MicroBitWebBluetooth {
         this.resetReceiveTimeout();
     }
 
-    resetReceiveTimeout () {
+    resetReceiveTimeout (delay = BLE_DATA_TIMEOUT_MS) {
         this.clearReceiveTimeout();
         this.receiveTimeoutId = window.setTimeout(() => {
-            this.disconnect();
-        }, BLE_DATA_TIMEOUT_MS);
+            this.receiveTimeoutId = null;
+            this.refreshSensorNotifications();
+        }, delay);
+    }
+
+    async refreshSensorNotifications () {
+        const rx = this.rxCharacteristic;
+        if (!rx || !this.isConnected() || this.recoveringCharacteristic === rx) {
+            return;
+        }
+
+        // iOS can pause WebView delivery while the native Bluetooth link stays up.
+        // A real link loss arrives through gattserverdisconnected.
+        this.recoveringCharacteristic = rx;
+        try {
+            await rx.startNotifications();
+        } catch (error) {
+            // The subscription can fail temporarily as the app returns to the foreground.
+        } finally {
+            if (this.recoveringCharacteristic === rx) {
+                this.recoveringCharacteristic = null;
+            }
+            if (this.rxCharacteristic === rx && this.isConnected() && this.receiveTimeoutId === null) {
+                this.resetReceiveTimeout(BLE_NOTIFICATION_RETRY_MS);
+            }
+        }
     }
 
     clearReceiveTimeout () {
@@ -276,6 +307,14 @@ export default class MicroBitWebBluetooth {
         this.clearReceiveTimeout();
         this.clearBusyTimeout();
         this.busy = false;
+        if (this.reconnectTimeoutId !== null) {
+            this.disconnect();
+            return;
+        }
+        if (window.__roboticalNativeBleBridge && this.server && this.rxCharacteristic && this.txCharacteristic) {
+            this.reconnectKnownDevice();
+            return;
+        }
         if (this.rxCharacteristic) {
             this.rxCharacteristic.removeEventListener(
                 'characteristicvaluechanged',
@@ -289,6 +328,24 @@ export default class MicroBitWebBluetooth {
         this.rxCharacteristic = null;
         this.txCharacteristic = null;
         this.emitDisconnect();
+    }
+
+    async reconnectKnownDevice () {
+        const rx = this.rxCharacteristic;
+        const timeout = window.setTimeout(() => this.disconnect(), BLE_RECONNECT_TIMEOUT_MS);
+        this.reconnectTimeoutId = timeout;
+        try {
+            await this.server.connect();
+            if (this.reconnectTimeoutId !== timeout) return;
+            // The native bridge addresses the characteristic by device, service and characteristic UUID.
+            await rx.startNotifications();
+            if (this.reconnectTimeoutId !== timeout) return;
+            window.clearTimeout(timeout);
+            this.reconnectTimeoutId = null;
+            this.resetReceiveTimeout();
+        } catch (error) {
+            if (this.reconnectTimeoutId === timeout) this.disconnect();
+        }
     }
 
     emitDisconnect () {

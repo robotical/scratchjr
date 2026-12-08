@@ -1,5 +1,6 @@
 {
     "edition": "free",
+    "microBitBleReconnect": true,
     "scratchJrVersion": "iOSv01",
     "useStoryStarters": false,
     "shareEnabled": false,

@@ -122,6 +122,8 @@ async function enableMicroBitExtension(page) {
   await page.click("#addExtensionButton");
   await page.waitForSelector("#extensionsLibrary.fade.in", { timeout: 30_000 });
   await page.click("#microBitExtensionCard");
+  await page.waitForSelector("#microBitConnectionDialog.fade.in #microBitConnectionDialogBack", { visible: true });
+  await page.click("#microBitConnectionDialogBack");
   await page.waitForFunction(
     () => {
       const microBitButton = document.getElementById("microBitConnectionButton");
