@@ -118,10 +118,8 @@ const MICROBIT_INSTALLER_COPY = {
     MICROBIT_INSTALLER_TRY_AGAIN: 'Try again',
     MICROBIT_INSTALLER_USB_ACCESS:
         'Blocks Jr could not access your micro:bit. MakeCode or another browser tab may still be using it.',
-    MICROBIT_INSTALLER_USB_STEP_MAKECODE:
-        'Close MakeCode, or use the lock icon in its address bar to remove BBC micro:bit CMSIS-DAP or DAPLink CMSIS-DAP.',
-    MICROBIT_INSTALLER_USB_STEP_RECONNECT:
-        'Reload or close MakeCode, then unplug and reconnect the micro:bit.',
+    MICROBIT_INSTALLER_USB_STEP_DISCONNECT:
+        'In MakeCode, open the menu next to Download and choose Disconnect. Wait for MakeCode to confirm.',
     MICROBIT_INSTALLER_USB_STEP_RETRY: 'Return here and choose Try again.',
     MICROBIT_INSTALLER_USB_STEPS_TITLE: 'Try these steps:'
 };
@@ -912,8 +910,7 @@ export default class UI {
         usbTroubleshootingTitle.textContent = localizeMicroBitInstaller('MICROBIT_INSTALLER_USB_STEPS_TITLE');
         const usbTroubleshootingSteps = newHTML('ol', 'microBitConnectionDialogTroubleshootingSteps', usbTroubleshooting);
         [
-            'MICROBIT_INSTALLER_USB_STEP_MAKECODE',
-            'MICROBIT_INSTALLER_USB_STEP_RECONNECT',
+            'MICROBIT_INSTALLER_USB_STEP_DISCONNECT',
             'MICROBIT_INSTALLER_USB_STEP_RETRY'
         ].forEach(key => {
             const step = newHTML('li', 'microBitConnectionDialogTroubleshootingStep', usbTroubleshootingSteps);

@@ -13,6 +13,43 @@ const DeviceVersion = {
 
 const MICROBIT_VENDOR_ID = 0x0d28;
 const MICROBIT_PRODUCT_ID = 0x0204;
+const DAP_INFO = 0x00;
+const DAP_PACKET_COUNT = 0xfe;
+const DAP_PACKET_SIZE = 0xff;
+const MAX_STALE_REPLIES = 8;
+const USB_SYNC_TIMEOUT_MS = 2000;
+
+class MicroBitWebUSB extends WebUSB {
+    async open () {
+        await super.open();
+        // MakeCode can release the interface with a serial reply still queued.
+        // Read up to our own replies before DAPLink starts its command/response pairs.
+        let timer;
+        const timeout = new Promise((resolve, reject) => {
+            timer = setTimeout(() => reject(new Error('Timed out waiting for the micro:bit USB reply.')), USB_SYNC_TIMEOUT_MS);
+        });
+        try {
+            // These read-only queries return different lengths, so a packet-size
+            // reply left by an interrupted install cannot complete a new handshake.
+            await this.waitForInfo(DAP_PACKET_COUNT, 1, timeout);
+            await this.waitForInfo(DAP_PACKET_SIZE, 2, timeout);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    async waitForInfo (id, length, timeout) {
+        await Promise.race([this.write(new Uint8Array([DAP_INFO, id])), timeout]);
+        for (let skipped = 0; skipped <= MAX_STALE_REPLIES; skipped++) {
+            const reply = await Promise.race([this.read(), timeout]);
+            if (reply && reply.byteLength >= 2 + length &&
+                reply.getUint8(0) === DAP_INFO && reply.getUint8(1) === length) {
+                return;
+            }
+        }
+        throw new Error('Could not synchronize with the micro:bit USB interface.');
+    }
+}
 
 const MicroBitUpdateErrorCode = Object.freeze({
     BOARD_UNSUPPORTED: 'board-unsupported',
@@ -93,7 +130,7 @@ async function getHexMap () {
 }
 
 async function updateMicroBit (device, progress) {
-    const transport = new WebUSB(device);
+    const transport = new MicroBitWebUSB(device);
     const target = new DAPLink(transport);
     if (progress) {
         target.on(DAPLink.EVENT_PROGRESS, progress);
