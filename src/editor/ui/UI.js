@@ -95,8 +95,6 @@ const MICROBIT_INSTALLER_COPY = {
     MICROBIT_INSTALLER_DOWNLOAD_HELP:
         'Or install manually: download the .hex file, then drag it onto the MICROBIT drive.',
     MICROBIT_INSTALLER_ERROR_DEFAULT: 'Check the USB connection and try again.',
-    MICROBIT_INSTALLER_FLASH_FAILED:
-        'Blocks Jr lost access while installing the software. Try the steps below, then try again.',
     MICROBIT_INSTALLER_HELP: 'Open the micro:bit firmware instructions',
     MICROBIT_INSTALLER_INSTALL: 'Install software',
     MICROBIT_INSTALLER_INSTALL_NOW: 'Install now',
@@ -1036,7 +1034,7 @@ export default class UI {
                 controls.message.textContent = localizeMicroBitInstaller('MICROBIT_INSTALLER_MESSAGE_UPDATING');
                 controls.progress.setAttribute('value', '0');
                 controls.progressLabel.textContent = localizeMicroBitInstaller('MICROBIT_INSTALLER_PROGRESS', {
-                    PERCENT: 0
+                    PERCENT: '0'
                 });
                 focusControl = controls.progress;
                 break;
@@ -1116,7 +1114,7 @@ export default class UI {
                 const percentage = Math.max(0, Math.min(100, Math.floor(progress * 200) / 2));
                 controls.progress.setAttribute('value', String(percentage));
                 controls.progressLabel.textContent = localizeMicroBitInstaller('MICROBIT_INSTALLER_PROGRESS', {
-                    PERCENT: Math.floor(percentage)
+                    PERCENT: String(Math.floor(percentage))
                 });
             });
             UI.renderMicroBitConnectionDialog(dialog, 'success');
@@ -1127,8 +1125,6 @@ export default class UI {
             const needsInterfaceFirmware = errorCode === MicroBitUpdateErrorCode.INTERFACE_FIRMWARE ||
                 message === 'No valid interfaces found.';
             const hasUsbAccessError = errorCode === MicroBitUpdateErrorCode.USB_ACCESS;
-            const flashFailed = errorCode === MicroBitUpdateErrorCode.FLASH_FAILED;
-            const showUsbTroubleshooting = hasUsbAccessError || flashFailed;
             let installerMessage = localizeMicroBitInstaller('MICROBIT_INSTALLER_ERROR_DEFAULT');
             if (wasCancelled) {
                 installerMessage = localizeMicroBitInstaller('MICROBIT_INSTALLER_CANCELLED');
@@ -1136,15 +1132,13 @@ export default class UI {
                 installerMessage = localizeMicroBitInstaller('MICROBIT_INSTALLER_INTERFACE_FIRMWARE');
             } else if (hasUsbAccessError) {
                 installerMessage = localizeMicroBitInstaller('MICROBIT_INSTALLER_USB_ACCESS');
-            } else if (flashFailed) {
-                installerMessage = localizeMicroBitInstaller('MICROBIT_INSTALLER_FLASH_FAILED');
             }
             UI.renderMicroBitConnectionDialog(dialog, 'error', {
                 message: installerMessage,
-                details: wasCancelled || needsInterfaceFirmware || showUsbTroubleshooting ? '' : message,
+                details: wasCancelled || needsInterfaceFirmware || hasUsbAccessError ? '' : message,
                 showFirmwareHelp: needsInterfaceFirmware,
                 showManualDownload: !wasCancelled,
-                showUsbTroubleshooting
+                showUsbTroubleshooting: hasUsbAccessError
             });
         }
     }

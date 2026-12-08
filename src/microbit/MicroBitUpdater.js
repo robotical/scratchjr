@@ -83,10 +83,11 @@ async function getHexMap () {
         throw new Error('The micro:bit HEX file is not in universal format.');
     }
 
-    const hexData = new TextEncoder().encode(hex);
+    const encoder = new TextEncoder();
     const hexMap = new Map();
     for (const individualHex of separateUniversalHex(hex)) {
-        hexMap.set(getHexVersion(individualHex), hexData);
+        // DAPLink can reject a Universal HEX over WebUSB even when the MICROBIT drive accepts it.
+        hexMap.set(getHexVersion(individualHex), encoder.encode(individualHex.hex));
     }
     return hexMap;
 }

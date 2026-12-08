@@ -1,21 +1,19 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {createUniversalHex} from '@microbit/microbit-universal-hex';
+
+const v1Hex = ':020000040000FA\n:0100000001FE\n:00000001FF\n';
+const v2Hex = ':020000040000FA\n:0100000002FD\n:00000001FF\n';
+const universalHex = createUniversalHex([
+    {boardId: 0x9900, hex: v1Hex},
+    {boardId: 0x9903, hex: v2Hex}
+]);
 
 const mocks = vi.hoisted(() => ({
     connectError: null,
     dapLinks: [],
     flashError: null,
-    isUniversalHex: vi.fn(() => true),
-    separateUniversalHex: vi.fn(() => [
-        {boardId: 0x9900},
-        {boardId: 0x9903}
-    ]),
     webUsbDevices: [],
     webUsbTransports: []
-}));
-
-vi.mock('@microbit/microbit-universal-hex', () => ({
-    isUniversalHex: mocks.isUniversalHex,
-    separateUniversalHex: mocks.separateUniversalHex
 }));
 
 vi.mock('dapjs', () => {
@@ -67,16 +65,11 @@ describe('MicroBitUpdater', () => {
         mocks.flashError = null;
         mocks.webUsbDevices.length = 0;
         mocks.webUsbTransports.length = 0;
-        mocks.isUniversalHex.mockReturnValue(true);
-        mocks.separateUniversalHex.mockReturnValue([
-            {boardId: 0x9900},
-            {boardId: 0x9903}
-        ]);
         requestDevice = vi.fn();
         vi.stubGlobal('navigator', {usb: {requestDevice}});
         vi.stubGlobal('fetch', vi.fn(async () => ({
             ok: true,
-            text: async () => 'universal micro:bit hex'
+            text: async () => universalHex
         })));
         updater = await import('@/microbit/MicroBitUpdater.js');
     });
@@ -85,8 +78,11 @@ describe('MicroBitUpdater', () => {
         vi.unstubAllGlobals();
     });
 
-    it('selects the micro:bit USB interface and flashes the universal HEX', async () => {
-        const device = {serialNumber: '9903ABCDEF'};
+    it.each([
+        ['9901', v1Hex],
+        ['9906', v2Hex]
+    ])('selects the USB interface and flashes only the image for board %s', async (boardId, expectedHex) => {
+        const device = {serialNumber: boardId + 'ABCDEF'};
         const progress = vi.fn();
         requestDevice.mockResolvedValue(device);
 
@@ -101,7 +97,7 @@ describe('MicroBitUpdater', () => {
         expect(dapLink.on).toHaveBeenCalledWith('progress', progress);
         expect(dapLink.connect).toHaveBeenCalledOnce();
         expect(dapLink.flash).toHaveBeenCalledOnce();
-        expect(dapLink.flash.mock.calls[0][0]).toEqual(new TextEncoder().encode('universal micro:bit hex'));
+        expect(dapLink.flash.mock.calls[0][0]).toEqual(new TextEncoder().encode(expectedHex));
         expect(dapLink.disconnect).toHaveBeenCalledOnce();
     });
 

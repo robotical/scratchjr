@@ -645,6 +645,25 @@ describe('Marty connection UI', () => {
         renderSpy.mockRestore();
     });
 
+    it('shows a board flash failure without suggesting MakeCode owns the device', async () => {
+        const dialog = createMicroBitUpdateDialog();
+        const renderSpy = vi.spyOn(UI, 'renderMicroBitConnectionDialog').mockImplementation(() => {});
+        microBitUpdaterMocks.selectAndUpdate.mockRejectedValue({
+            name: 'MicroBitUpdateError',
+            code: 'flash-failed',
+            message: 'Flash error'
+        });
+
+        await UI.startMicroBitUpdate(dialog);
+
+        expect(renderSpy).toHaveBeenLastCalledWith(dialog, 'error', expect.objectContaining({
+            details: 'Flash error',
+            showUsbTroubleshooting: false,
+            showManualDownload: true
+        }));
+        renderSpy.mockRestore();
+    });
+
     it('keeps keyboard focus on a visible installer control as its state changes', () => {
         const dialog = createCompleteMicroBitUpdateDialog();
 
