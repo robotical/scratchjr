@@ -31,13 +31,13 @@ describe('Blocks Guide registry', () => {
         const documentedIds = new Set(getDocumentedBlockIds());
 
         expect([...documentedIds].sort()).toEqual([...expectedIds].sort());
-        expect(documentedIds.size).toBe(89);
+        expect(documentedIds.size).toBe(90);
         expect(Object.keys(BLOCK_GUIDE_METADATA).sort()).toEqual([...expectedIds].sort());
     });
 
     it('keeps the requested modes self-contained and in editor order', () => {
         expect(BLOCK_GUIDE_MODES.map((mode) => mode.id)).toEqual(['marty', 'sprite', 'cog']);
-        expect(BLOCK_GUIDE_MODES.map((mode) => mode.blockCount)).toEqual([44, 31, 19]);
+        expect(BLOCK_GUIDE_MODES.map((mode) => mode.blockCount)).toEqual([45, 31, 19]);
         expect(BLOCK_GUIDE_MODES[0].categories.map((category) => category.id)).toEqual(
             ['start', 'motion', 'looks', 'sound', 'control', 'end']
         );

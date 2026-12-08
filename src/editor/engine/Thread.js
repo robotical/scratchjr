@@ -25,6 +25,8 @@ export default class Thread {
     }
 
     clear () {
+        this.pendingMartyVolume = null;
+        this.volumeMarty = null;
         this.stack = [];
         this.firstTime = true;
         this.count = -1;
@@ -54,6 +56,7 @@ export default class Thread {
         thread.waitTimer = 0;
         thread.distance = -1;
         thread.called = this.called;
+        thread.volumeMarty = this.volumeMarty;
         thread.isRunning = this.isRunning;
         return thread;
     }

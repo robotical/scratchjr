@@ -1,10 +1,6 @@
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 import {ActivityNarrationPlayer, getNarrationMarty, splitNarrationText} from '@/tutorial/ActivityNarrationPlayer';
 
-vi.mock('@/utils/host-raft-lookup', () => ({
-    getApplicationManager: () => global.window.narrationTestManager
-}));
-
 describe('activity narration ownership', () => {
     let raft;
     let player;
@@ -35,7 +31,7 @@ describe('activity narration ownership', () => {
             streamAudio: vi.fn().mockResolvedValue(undefined),
             sendRestMessage: vi.fn().mockResolvedValue({rslt: 'ok'})
         };
-        window.narrationTestManager = {connectedRafts: {[raft.id]: raft}, connectedRaftsContext: []};
+        window.applicationManager = {connectedRafts: {[raft.id]: raft}, connectedRaftsContext: []};
         source = {connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn()};
         context = {
             resume: vi.fn().mockResolvedValue(undefined), close: vi.fn().mockResolvedValue(undefined),
@@ -66,9 +62,9 @@ describe('activity narration ownership', () => {
         expect(getNarrationMarty()).toBeNull();
         raft.isVerified = true;
         const other = {...raft, id: 'marty-2'};
-        window.narrationTestManager.connectedRafts[other.id] = other;
+        window.applicationManager.connectedRafts[other.id] = other;
         expect(getNarrationMarty()).toBeNull();
-        window.narrationTestManager.connectedRaftsContext = [{id: other.id, isSelected: true}];
+        window.applicationManager.connectedRaftsContext = [{id: other.id, isSelected: true}];
         expect(getNarrationMarty()).toBe(other);
     });
 
@@ -112,7 +108,7 @@ describe('activity narration ownership', () => {
         player.decode.mockImplementation(() => new Promise(resolve => { finishDecode = resolve; }));
         const playing = player.play(raft, 'Hello', 'en', states);
         await settle();
-        window.narrationTestManager.connectedRafts[raft.id] = {...raft};
+        window.applicationManager.connectedRafts[raft.id] = {...raft};
         finishDecode({duration: 3});
         await playing;
         expect(raft.streamAudio).not.toHaveBeenCalled();
@@ -217,7 +213,7 @@ describe('activity narration ownership', () => {
     });
 
     test('plays Azure audio on the device without a robot or MP3 re-encoding', async () => {
-        window.narrationTestManager.connectedRafts = {};
+        window.applicationManager.connectedRafts = {};
         const playing = player.playOnDevice('Γεια σου', 'el', states);
         expect(context.resume).toHaveBeenCalledTimes(1);
         expect(player.load).not.toHaveBeenCalled();

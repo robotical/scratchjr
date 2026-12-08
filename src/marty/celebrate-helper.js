@@ -5,7 +5,7 @@ const RIC_WHOAMI_TYPE_CODE_ADDON_LEDFOOT = "LEDfoot";
 const RIC_WHOAMI_TYPE_CODE_ADDON_LEDARM = "LEDarm";
 const RIC_WHOAMI_TYPE_CODE_ADDON_LEDEYE = "LEDeye";
 
-export default function celebrateHelper(martyBlocks, Prims, strip, tinterval, intervalToSeconds) {
+export default function celebrateHelper(marty, Prims, strip, tinterval, intervalToSeconds) {
   const timesOfDancing = 2;
   const moveSpeed = 3800;
   const danceTrajectoryMessage = `traj/dance?moveTime=${moveSpeed}`;
@@ -14,22 +14,22 @@ export default function celebrateHelper(martyBlocks, Prims, strip, tinterval, in
 
   Prims.setTime(strip);
 
-  if (martyBlocks && martyBlocks.marty) {
-    discoChangeBlockPattern("on", martyBlocks);
-    if (isVersionGreater(MartyBlocks.FILE_RUN_CHANGES_VERSION, martyBlocks.marty.getRaftVersion())) {
-      martyBlocks.marty.sendRestMessage(soundMessageOld);
+  if (marty) {
+    discoChangeBlockPattern("on", marty);
+    if (isVersionGreater(MartyBlocks.FILE_RUN_CHANGES_VERSION, marty.getRaftVersion())) {
+      marty.sendRestMessage(soundMessageOld);
     } else {
-      martyBlocks.marty.sendRestMessage(soundMessageNew);
+      marty.sendRestMessage(soundMessageNew);
     }
-    martyBlocks.marty.sendRestMessage(danceTrajectoryMessage);
-    martyBlocks.marty.sendRestMessage(danceTrajectoryMessage);
+    marty.sendRestMessage(danceTrajectoryMessage);
+    marty.sendRestMessage(danceTrajectoryMessage);
     strip.waitTimer = parseInt(
       tinterval * intervalToSeconds * ((moveSpeed * timesOfDancing + 800) / 1000)
     );
     Prims.showTime(strip);
     strip.thisblock = strip.thisblock.next;
     const timeout = setTimeout(() => {
-      discoChangeBlockPattern("off", martyBlocks);
+      discoChangeBlockPattern("off", marty);
       clearTimeout(timeout);
     }, (moveSpeed * timesOfDancing + 800) );
     return;
@@ -43,8 +43,8 @@ export default function celebrateHelper(martyBlocks, Prims, strip, tinterval, in
   }
 }
 
-export const discoChangeBlockPattern = (onOff, martyBlocks) => {
-  const addons = martyBlocks?.marty?.raftStateInfo.addOnInfo.addons || [];
+export const discoChangeBlockPattern = (onOff, marty) => {
+  const addons = marty?.raftStateInfo?.addOnInfo?.addons || [];
 
   //so if it's set in a forever loop give 0.2s break between each update
   const resolveTime = 200;
@@ -61,7 +61,7 @@ export const discoChangeBlockPattern = (onOff, martyBlocks) => {
       ledCmd = `led/${ledDeviceName}/off`;
     }
 
-    martyBlocks.marty.sendRestMessage(ledCmd);
+    marty.sendRestMessage(ledCmd);
   }
   return new Promise((resolve) => setTimeout(resolve, resolveTime));
 };

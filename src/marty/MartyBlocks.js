@@ -295,58 +295,48 @@ export default class MartyBlocks {
     kickRight(reps) {
         this.marty.sendRestMessage(`traj/kick/${reps}/?side=1`);
     }
+    static playSound(marty, name) {
+        const version = marty.getRaftVersion();
+        if (isVersionEqual(version, MartyBlocks.MARTY_SOUNDS_NOT_IN_FW)) {
+            return window.applicationManager.toaster.warn("Marty's firmware is not up to date for this feature. Please update Marty's firmware.");
+        }
+        const file = isVersionGreater(version, MartyBlocks.FILE_RUN_CHANGES_VERSION) ?
+            name + '.mp3' : 'spiffs/' + name + '.raw';
+        return marty.sendRestMessage('filerun/' + file);
+    }
+
+    static async setVolume(marty, value) {
+        // Firmware 1.2.12 reports the requested volume without applying it to playback.
+        const version = marty.getRaftVersion?.();
+        if (version && isVersionEqual(version, '1.2.12')) return false;
+        const number = Number(value);
+        const percent = Number.isFinite(number) ? Math.max(0, Math.min(100, Math.round(number))) : 0;
+        const reply = await marty.sendRestMessage('audio/vol/' + percent);
+        // Some firmware caps the maximum volume below 100%.
+        return reply?.rslt === 'ok' && (reply.volPC == null || Number(reply.volPC) <= percent);
+    }
+
     confusion() {
-        if (isVersionEqual(this.marty.getRaftVersion(), MartyBlocks.MARTY_SOUNDS_NOT_IN_FW)) {
-            return window.applicationManager.toaster.warn("Marty's firmware is not up to date for this feature. Please update Marty's firmware.");
-        } else if (!isVersionGreater(this.marty.getRaftVersion(), MartyBlocks.FILE_RUN_CHANGES_VERSION)) {
-            this.marty.sendRestMessage("filerun/spiffs/confused.raw");
-        } else {
-            this.marty.sendRestMessage("filerun/confused.mp3");
-        }
+        return MartyBlocks.playSound(this.marty, 'confused');
     }
+
     disbelief() {
-        if (isVersionEqual(this.marty.getRaftVersion(), MartyBlocks.MARTY_SOUNDS_NOT_IN_FW)) {
-            return window.applicationManager.toaster.warn("Marty's firmware is not up to date for this feature. Please update Marty's firmware.");
-        } else if (!isVersionGreater(this.marty.getRaftVersion(), MartyBlocks.FILE_RUN_CHANGES_VERSION)) {
-            this.marty.sendRestMessage("filerun/spiffs/disbelief.raw");
-        } else {
-            this.marty.sendRestMessage("filerun/disbelief.mp3");
-        }
+        return MartyBlocks.playSound(this.marty, 'disbelief');
     }
+
     excitement() {
-        if (isVersionEqual(this.marty.getRaftVersion(), MartyBlocks.MARTY_SOUNDS_NOT_IN_FW)) {
-            return window.applicationManager.toaster.warn("Marty's firmware is not up to date for this feature. Please update Marty's firmware.");
-        } else if (!isVersionGreater(this.marty.getRaftVersion(), MartyBlocks.FILE_RUN_CHANGES_VERSION)) {
-            this.marty.sendRestMessage("filerun/spiffs/excited.raw");
-        } else {
-            this.marty.sendRestMessage("filerun/excited.mp3");
-        }
+        return MartyBlocks.playSound(this.marty, 'excited');
     }
+
     noway() {
-        if (isVersionEqual(this.marty.getRaftVersion(), MartyBlocks.MARTY_SOUNDS_NOT_IN_FW)) {
-            return window.applicationManager.toaster.warn("Marty's firmware is not up to date for this feature. Please update Marty's firmware.");
-        } else if (!isVersionGreater(this.marty.getRaftVersion(), MartyBlocks.FILE_RUN_CHANGES_VERSION)) {
-            this.marty.sendRestMessage("filerun/spiffs/no_way.raw");
-        } else {
-            this.marty.sendRestMessage("filerun/no_way.mp3");
-        }
+        return MartyBlocks.playSound(this.marty, 'no_way');
     }
+
     no() {
-        if (isVersionEqual(this.marty.getRaftVersion(), MartyBlocks.MARTY_SOUNDS_NOT_IN_FW)) {
-            return window.applicationManager.toaster.warn("Marty's firmware is not up to date for this feature. Please update Marty's firmware.");
-        } else if (!isVersionGreater(this.marty.getRaftVersion(), MartyBlocks.FILE_RUN_CHANGES_VERSION)) {
-            this.marty.sendRestMessage("filerun/spiffs/no.raw");
-        } else {
-            this.marty.sendRestMessage("filerun/no.mp3");
-        }
+        return MartyBlocks.playSound(this.marty, 'no');
     }
+
     whistle() {
-        if (isVersionEqual(this.marty.getRaftVersion(), MartyBlocks.MARTY_SOUNDS_NOT_IN_FW)) {
-            return window.applicationManager.toaster.warn("Marty's firmware is not up to date for this feature. Please update Marty's firmware.");
-        } else if (!isVersionGreater(this.marty.getRaftVersion(), MartyBlocks.FILE_RUN_CHANGES_VERSION)) {
-            this.marty.sendRestMessage("filerun/spiffs/whistle.raw");
-        } else {
-            this.marty.sendRestMessage("filerun/whistle.mp3");
-        }
+        return MartyBlocks.playSound(this.marty, 'whistle');
     }
 }

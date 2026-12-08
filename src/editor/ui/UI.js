@@ -1152,6 +1152,15 @@ export default class UI {
         return Localization.localizeOptional('Could not connect to the micro:bit. Check that it is powered on and nearby, then try again.');
     }
 
+    static showMartyVolumeError() {
+        const message = Localization.localize('MARTY_VOLUME_FAILED');
+        if (window.applicationManager?.toaster?.warn) {
+            window.applicationManager.toaster.warn(message);
+        } else {
+            Alert.open(frame, gn('martyMode'), message, '#d62222', 4000);
+        }
+    }
+
     static showMicroBitConnectionError(button, error) {
         const message = UI.getMicroBitConnectionErrorMessage(error);
         if (window.applicationManager?.toaster?.warn) {

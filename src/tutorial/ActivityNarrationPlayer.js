@@ -1,7 +1,7 @@
 import md5 from 'crypto-js/md5';
 // Playback lifecycle ported from MartyBlocks 4.0.80; host and encoder adapters are local.
 /* global AbortController */
-import {getApplicationManager} from '../utils/host-raft-lookup';
+import {getApplicationManager, getVerifiedMartys, selectMarty} from '../utils/host-raft-lookup';
 import {encodeNarrationAudio} from '../marty/narration-audio';
 
 /* eslint-disable no-console */
@@ -16,14 +16,11 @@ const abortError = () => Object.assign(new Error('Narration cancelled'), {name: 
 export const getNarrationMarty = () => {
     const manager = getApplicationManager();
     if (!manager) return null;
-    const martys = Object.values(manager.connectedRafts || {}).filter(raft =>
-        raft.type === 'Marty' && raft.isVerified === true &&
+    const martys = getVerifiedMartys(manager).filter(raft =>
         ['WebBLE', 'PhoneBLE', 'WebSocket'].includes(raft.connectionMethod) &&
         typeof raft.streamAudio === 'function' && typeof raft.sendRestMessage === 'function'
     );
-    const selected = (manager.connectedRaftsContext || []).find(raft => raft.isSelected);
-    return martys.find(raft => selected && raft.id === selected.id) ||
-        (martys.length === 1 ? martys[0] : null);
+    return selectMarty(manager, martys);
 };
 
 const ownsMarty = raft => {

@@ -21,3 +21,13 @@ export const getApplicationManager = () => {
     return managers.find(manager => manager.connectedRafts && Object.keys(manager.connectedRafts).length) ||
         managers.find(manager => manager.connectedRafts) || null;
 };
+
+export const getVerifiedMartys = manager => Object.values(manager.connectedRafts).filter(
+    raft => raft.type === 'Marty' && raft.isVerified === true
+);
+
+export const selectMarty = (manager, martys) => {
+    const selected = (manager?.connectedRaftsContext || []).find(raft => raft.isSelected);
+    return martys.find(raft => selected && raft.id === selected.id) ||
+        (martys.length === 1 ? martys[0] : null);
+};

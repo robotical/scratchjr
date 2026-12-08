@@ -551,6 +551,8 @@ export default class BlockSpecs {
                 BlockSpecs.limeCmd, null, null, BlockSpecs.limeCmdH, null, null, BlockSpecs.cmdS],
             'martyNo': ['martyNo', BlockSpecs.getImageFrom('assets/blockicons/MartyNo', 'svg'),
                 BlockSpecs.limeCmd, null, null, BlockSpecs.limeCmdH, null, null, BlockSpecs.cmdS],
+            'martySetVolume': ['martySetVolume', BlockSpecs.getImageFrom('assets/blockicons/CogVolume', 'svg'),
+                BlockSpecs.limeCmd, 'n', 100, BlockSpecs.limeCmdH, 0, 100, BlockSpecs.cmdS],
             'martyWhistle': ['martyWhistle', BlockSpecs.getImageFrom('assets/blockicons/MartyWhistle', 'svg'),
                 BlockSpecs.limeCmd, null, null, BlockSpecs.limeCmdH, null, null, BlockSpecs.cmdS],
         };
@@ -671,6 +673,7 @@ export default class BlockSpecs {
             'martyExcitement': Localization.localize('BLOCK_PLAY_MARTY_EXCITEMENT_SOUND'),
             'martyNoway': Localization.localize('BLOCK_PLAY_MARTY_NOWAY_SOUND'),
             'martyNo': Localization.localize('BLOCK_PLAY_MARTY_NO_SOUND'),
+            'martySetVolume': Localization.localize('BLOCK_DESC_SET_MARTY_VOLUME'),
             'martyWhistle': Localization.localize('BLOCK_PLAY_MARTY_WHISTLE_SOUND'),
         };
     }

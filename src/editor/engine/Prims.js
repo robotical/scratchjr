@@ -5,6 +5,7 @@ import Vector from '../../geom/Vector';
 import { gn, rgbToHex } from '../../utils/lib';
 import UI from '../ui/UI';
 import MartyBlocks from '../../marty/MartyBlocks';
+import {getApplicationManager, getVerifiedMartys, selectMarty} from '../../utils/host-raft-lookup';
 import celebrateHelper from '../../marty/celebrate-helper';
 
 let tinterval = 1;
@@ -152,12 +153,13 @@ export default class Prims {
         Prims.table.martyLedEyesP3 = Prims.martyLedEyesP3;
         Prims.table.martyLedEyesColour = Prims.martyLedEyesColour;
 
-        Prims.table.martyConfusion = Prims.martyConfusion;
-        Prims.table.martyDisbelief = Prims.martyDisbelief;
-        Prims.table.martyExcitement = Prims.martyExcitement;
-        Prims.table.martyNoway = Prims.martyNoway;
-        Prims.table.martyNo = Prims.martyNo;
-        Prims.table.martyWhistle = Prims.martyWhistle;
+        Prims.table.martyConfusion = strip => Prims.playMartySound(strip, 'confused');
+        Prims.table.martyDisbelief = strip => Prims.playMartySound(strip, 'disbelief');
+        Prims.table.martyExcitement = strip => Prims.playMartySound(strip, 'excited');
+        Prims.table.martyNoway = strip => Prims.playMartySound(strip, 'no_way');
+        Prims.table.martyNo = strip => Prims.playMartySound(strip, 'no');
+        Prims.table.martyWhistle = strip => Prims.playMartySound(strip, 'whistle');
+        Prims.table.martySetVolume = Prims.martySetVolume;
     }
 
     static Done(strip) {
@@ -1418,7 +1420,8 @@ export default class Prims {
     }
 
     static martyCelebrate(strip) {
-        celebrateHelper(Prims.martyBlocks, Prims, strip, tinterval, intervalToSeconds);
+        const target = Prims.getMartyPlaybackTarget(strip);
+        if (target) celebrateHelper(target.marty, Prims, strip, tinterval, intervalToSeconds);
     }
 
     static martyKickLeft(strip) {
@@ -1461,88 +1464,65 @@ export default class Prims {
         return !!strip.cmdSent;
     }
 
-    static martyConfusion(strip) {
-        const moveTime = 2500;
-        Prims.setTime(strip);
-
-        if (Prims.martyBlocks && Prims.martyBlocks.marty) {
-            Prims.martyBlocks.confusion();
-            Prims.showTime(strip);
-        } else {
-            ScratchAudio.sndFX('confused.wav');
+    static getMartyAudioTarget() {
+        const host = getApplicationManager();
+        if (!host && !window.martyManager?.martys) {
+            // Older integrations wire a single robot directly into the editor.
+            const marty = Prims.martyBlocks?.marty;
+            return {marty, hasMartys: Boolean(marty)};
         }
-        strip.waitTimer = parseInt(tinterval * intervalToSeconds * (moveTime / 1000));
+        const martys = host ? getVerifiedMartys(host) : Object.values(window.martyManager.martys);
+        return {marty: selectMarty(host, martys), hasMartys: martys.length > 0};
+    }
+
+    static getMartyPlaybackTarget(strip) {
+        const target = Prims.getMartyAudioTarget();
+        // A selection change or disconnect must not play the next sound on an unadjusted speaker.
+        if (strip.volumeMarty && strip.volumeMarty !== target.marty) {
+            strip.stop();
+            UI.showMartyVolumeError();
+            return null;
+        }
+        return target;
+    }
+
+    static playMartySound(strip, name) {
+        const target = Prims.getMartyPlaybackTarget(strip);
+        if (!target) return;
+        const {marty, hasMartys} = target;
+        Prims.setTime(strip);
+        if (marty) {
+            MartyBlocks.playSound(marty, name);
+            Prims.showTime(strip);
+        } else if (!hasMartys) {
+            ScratchAudio.sndFX(name + '.wav');
+        }
+        strip.waitTimer = parseInt(tinterval * intervalToSeconds * 2.5);
         strip.thisblock = strip.thisblock.next;
     }
 
-    static martyDisbelief(strip) {
-        const moveTime = 2500;
-        Prims.setTime(strip);
-
-        if (Prims.martyBlocks && Prims.martyBlocks.marty) {
-            Prims.martyBlocks.disbelief();
-            Prims.showTime(strip);
-        } else {
-            ScratchAudio.sndFX('disbelief.wav');
+    static martySetVolume(strip) {
+        strip.waitTimer = 1;
+        if (strip.pendingMartyVolume) return;
+        const {marty, hasMartys} = Prims.getMartyAudioTarget();
+        if (!marty && !hasMartys) {
+            strip.thisblock = strip.thisblock.next;
+            return;
         }
-        strip.waitTimer = parseInt(tinterval * intervalToSeconds * (moveTime / 1000));
-        strip.thisblock = strip.thisblock.next;
-    }
-
-    static martyExcitement(strip) {
-        const moveTime = 2500;
-        Prims.setTime(strip);
-
-        if (Prims.martyBlocks && Prims.martyBlocks.marty) {
-            Prims.martyBlocks.excitement();
-            Prims.showTime(strip);
-        } else {
-            ScratchAudio.sndFX('excited.wav');
-        }
-        strip.waitTimer = parseInt(tinterval * intervalToSeconds * (moveTime / 1000));
-        strip.thisblock = strip.thisblock.next;
-    }
-
-    static martyNoway(strip) {
-        const moveTime = 2500;
-        Prims.setTime(strip);
-
-        if (Prims.martyBlocks && Prims.martyBlocks.marty) {
-            Prims.martyBlocks.noway();
-            Prims.showTime(strip);
-        } else {
-            ScratchAudio.sndFX('no_way.wav');
-        }
-        strip.waitTimer = parseInt(tinterval * intervalToSeconds * (moveTime / 1000));
-        strip.thisblock = strip.thisblock.next;
-    }
-
-    static martyNo(strip) {
-        const moveTime = 2500;
-        Prims.setTime(strip);
-
-        if (Prims.martyBlocks && Prims.martyBlocks.marty) {
-            Prims.martyBlocks.no();
-            Prims.showTime(strip);
-        } else {
-            ScratchAudio.sndFX('no.wav');
-        }
-        strip.waitTimer = parseInt(tinterval * intervalToSeconds * (moveTime / 1000));
-        strip.thisblock = strip.thisblock.next;
-    }
-
-    static martyWhistle(strip) {
-        const moveTime = 2500;
-        Prims.setTime(strip);
-
-        if (Prims.martyBlocks && Prims.martyBlocks.marty) {
-            Prims.martyBlocks.whistle();
-            Prims.showTime(strip);
-        } else {
-            ScratchAudio.sndFX('whistle.wav');
-        }
-        strip.waitTimer = parseInt(tinterval * intervalToSeconds * (moveTime / 1000));
-        strip.thisblock = strip.thisblock.next;
+        const request = marty ? MartyBlocks.setVolume(marty, strip.thisblock.getArgValue()) : Promise.resolve(false);
+        strip.pendingMartyVolume = request;
+        const finish = success => {
+            if (strip.pendingMartyVolume !== request || !strip.isRunning) return;
+            strip.pendingMartyVolume = null;
+            if (success) {
+                strip.volumeMarty = marty;
+                strip.thisblock = strip.thisblock.next;
+            } else {
+                strip.stop();
+                UI.showMartyVolumeError();
+            }
+        };
+        request.then(finish, () => finish(false));
     }
 
     /* End Marty Blocks */

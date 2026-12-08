@@ -395,7 +395,7 @@ describe('Accessibility shell audit', () => {
                         activeMode: 'marty',
                         extensionCount: 8,
                         modeCounts: {
-                            marty: 44,
+                            marty: 45,
                             sprite: 31,
                             cog: 19
                         },

@@ -173,6 +173,9 @@ export const BLOCK_GUIDE_METADATA = {
     martyWhistle: block('BLOCK_PLAY_MARTY_WHISTLE_SOUND', 'Play Whistle Sound',
         'BLOCK_PLAY_WHISTLE_SOUND_DESCRIPTION', 'Plays the Whistle sound through Marty.', 'MartyWhistle'),
 
+    martySetVolume: block('BLOCK_DESC_SET_MARTY_VOLUME', 'Set Marty volume', 'BLOCK_DESC_SET_MARTY_VOLUME_DESCRIPTION',
+        'Sets Marty’s speaker volume from 0% (silent) to 100%.', 'CogVolume'),
+
     tiltany: block('BLOCKS_ON_TILT', 'Start on Tilt', 'BLOCKS_ON_TILT_DESCRIPTION',
         'Starts when Cog is tilted right, left, forward, backward, side-to-side, or front-to-back.', 'tilt_any'),
     onsteercog: block('BLOCK_DESC_ON_STEER', 'Start on Steer', 'BLOCKS_ON_STEER_COG_DESCRIPTION',
