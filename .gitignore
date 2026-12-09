@@ -3,6 +3,7 @@
 /src/build/
 /src/assets/microbit/
 .DS_Store
+Thumbs.db
 *.iml
 .gradle
 

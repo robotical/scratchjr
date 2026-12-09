@@ -36,6 +36,7 @@ module.exports = {
   output: {
     path: __dirname + "/src/build/bundles",
     filename: "[name].bundle.js",
+    clean: true,
   },
   performance: {
     hints: false,
