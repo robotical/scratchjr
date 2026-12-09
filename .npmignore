@@ -11,3 +11,13 @@ src/*
 .eslintrc
 .gitignore
 .npmignore
+
+# Authoring tools and retired start-screen graphics
+/editions/free/src/assets/start/MartyBlocks Jr Icon.png
+/editions/free/src/assets/start/MartyBlocksJr_BasedOnScratchJr.png
+/editions/free/src/assets/start/MartyFull.svg
+/editions/free/src/localizations/README.md
+/editions/free/src/localizations/csv-to-localizations.js
+/editions/free/src/localizations/localizations-to-csv.js
+/editions/free/src/localizations/storelistings.xlsx
+/editions/free/src/localizations/storelistings_all.xlsx
