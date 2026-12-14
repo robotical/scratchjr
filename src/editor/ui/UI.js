@@ -69,7 +69,6 @@ const AIRDROPSHARE = 1;
 
 
 let cogSignalAndBatteryInterval = null;
-let martySignalAndBatteryInterval = null;
 
 const connectionIssueTimers = new WeakMap();
 const connectedRaftByButton = new WeakMap();
@@ -1450,31 +1449,36 @@ export default class UI {
 
         // Store the old onClick function to restore it later
         const oldOnClick = button.onclick;
-        let didHandleDisconnect = false;
+        const disconnectedSubs = raftDisconnectedSubscriptionHelper(raft);
+        let detached = false;
 
-        const handleDisconnected = () => {
-            if (didHandleDisconnect) {
-                return;
-            }
-            didHandleDisconnect = true;
+        // The host reuses the robot across editors. A listener left behind on
+        // pagehide could destroy the next editor's blocks on disconnect.
+        const detach = () => {
+            detached = true;
+            disconnectedSubs.unsubscribe();
+            window.removeEventListener?.('pagehide', detach);
+            clearInterval(martySignalAndBatteryInterval);
             if (connectedRaftByButton.get(button) === raft) {
                 connectedRaftByButton.delete(button);
             }
+        };
+
+        const handleDisconnected = () => {
+            if (detached) {
+                return;
+            }
+            detach();
 
             // When raft is disconnected, update the UI and remove the raft
             button.classList.remove('connectButtonConnected');
             window.martyManager?.removeMarty?.(raft);
             UI.ensureSpriteModeForStandaloneMicroBit(null, {excludingMarty: raft});
 
-            // clear the interval to avoid memory leaks
-            clearInterval(martySignalAndBatteryInterval);
             setTimeout(() => {
                 // change the button back to the default state
                 UI.resetConnectionButtonVisuals(button);
             }, 1000);
-
-            // Unsubscribe from the disconnected event to avoid memory leaks
-            disconnectedSubs.unsubscribe();
 
             // Restore the old onClick function
             button.onclick = oldOnClick;
@@ -1487,7 +1491,7 @@ export default class UI {
         };
         button.setAttribute('aria-label', Localization.localize('A11Y_DISCONNECT_DEVICE', {NAME: raft.getFriendlyName()}));
 
-        martySignalAndBatteryInterval = setInterval(() => {
+        const martySignalAndBatteryInterval = setInterval(() => {
             if (!raft) {
                 return;
             }
@@ -1515,9 +1519,8 @@ export default class UI {
 
         UI.switchToMartyModeAfterConnection(raft);
 
-        // Set up a subscription to the raft disconnected event
-        const disconnectedSubs = raftDisconnectedSubscriptionHelper(raft);
         disconnectedSubs.subscribe(handleDisconnected);
+        window.addEventListener?.('pagehide', detach, {once: true});
     }
 
     static setupMicroBitConnectionButton(button, microBit) {

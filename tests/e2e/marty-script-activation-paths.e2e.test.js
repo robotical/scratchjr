@@ -188,6 +188,38 @@ const dragMartyBlock = page =>
 const dragSpriteBlock = page =>
     dragBlockToCanvas(page, "#sprite-motion", "#forward_block", "forward");
 
+// The host keeps the same robot when it discards and recreates the Jr document.
+const openEmbeddedEditor = async page => {
+    await page.evaluate(() => new Promise(resolve => {
+        const editor = document.createElement("iframe");
+        editor.id = "jr-editor";
+        editor.src = "/editor.html?mode=edit";
+        editor.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;border:0;z-index:10000";
+        editor.onload = () => {
+            editor.contentWindow.applicationManager = window.testHost;
+            resolve();
+        };
+        document.body.appendChild(editor);
+    }));
+    const frame = await (await page.$("#jr-editor")).contentFrame();
+    await waitForEditorReady(frame);
+    await frame.waitForFunction(() => window.martyManager.getActiveMarty() === parent.marty &&
+        parent.marty.blocks.marty === parent.marty && ScratchJr.isMartyModeEnabled &&
+        ScratchJr.stage.currentPage.currentSpriteName.includes(ScratchJr.BIRDS_EYE_SPRITE_NAME));
+    return frame;
+};
+
+const runForward = async frame => {
+    const start = await frame.evaluate(() => {
+        const sprite = ScratchJr.getSprite();
+        const y = sprite.ycoor;
+        ScratchJr.runtime.addRunScript(sprite, window.forwardBlock);
+        return y;
+    });
+    await frame.waitForFunction(y => ScratchJr.getSprite().ycoor === y - 12.5 &&
+        ScratchJr.runtime.inactive(), { timeout: 5000 }, start);
+};
+
 const expectVisibleBlock = (state, blockType, pathName) => {
     expect(state.blockTypes, `${pathName}: ${JSON.stringify(state)}`).toContain(blockType);
     expect(state.scriptVisibility, `${pathName}: ${JSON.stringify(state)}`).toBe("visible");
@@ -248,6 +280,67 @@ describe("Marty script activation paths", () => {
             server.kill();
         }
     });
+
+    it.each(["connection loss", "delayed disconnect confirmation"])(
+        "runs the same block virtually after %s in a reopened Jr editor", async scenario => {
+            const { browser, page, errors } = await openPage("/home.html?place=home");
+            try {
+                await page.evaluate(() => {
+                    window.marty = Object.assign(
+                        window.applicationManagerMock.getTheCurrentlySelectedDeviceOrFirstOfItsKind("Marty"), {
+                            id: "test-marty", isVerified: true, steps: [],
+                            sendRestMessage(command) {
+                                if (command.startsWith("traj/step/")) this.steps.push(command);
+                            },
+                            publishedDataAnalyser: {
+                                eventsMap: { colourSensed: {} }, on() {}, removeListener() {}
+                            }
+                        });
+                    window.testHost = Object.assign(window.applicationManagerMock, {
+                        hideBackHomeButton() {},
+                        connectedRaftsContext: [window.marty],
+                        getTheCurrentlySelectedDeviceOrFirstOfItsKind(type) {
+                            return type === "Marty" ? this.connectedRaftsContext[0] : null;
+                        },
+                        disconnectGeneric(raft) { this.pendingDisconnect = raft; }
+                    });
+                });
+                await openEmbeddedEditor(page);
+                await page.$eval("#jr-editor", editor => editor.remove());
+                const frame = await openEmbeddedEditor(page);
+                await frame.evaluate(() => {
+                    window.forwardBlock = ScratchJr.getActiveScript().owner.insertKeyboardBlock(null, [
+                        ["martyStepForward", 1, 60, 40]
+                    ]);
+                });
+                await runForward(frame);
+                expect(await page.evaluate(() => window.marty.steps.length)).toBe(1);
+
+                if (scenario === "delayed disconnect confirmation") {
+                    await frame.click("#martyConnectionButton");
+                    expect(await page.evaluate(() => window.testHost.pendingDisconnect === window.marty)).toBe(true);
+                    // Let the next connection-context poll see the 30-second timeout before confirmation.
+                    await frame.evaluate(async () => {
+                        const now = Date.now;
+                        Date.now = () => now() + 31000;
+                        await new Promise(resolve => setTimeout(resolve, 300));
+                        Date.now = now;
+                    });
+                }
+                await page.evaluate(() => {
+                    window.testHost.connectedRaftsContext = [];
+                    window.marty.publish("conn", 3);
+                });
+                expect(await frame.evaluate(() => window.martyManager.getActiveMarty() === null)).toBe(true);
+                expect(await frame.$eval("#martyConnectionButton", button =>
+                    button.classList.contains("connectButtonConnected"))).toBe(false);
+                await runForward(frame);
+                expect(await page.evaluate(() => window.marty.steps.length)).toBe(1);
+                expect(errors).toEqual([]);
+            } finally {
+                await browser.close();
+            }
+        }, 60000);
 
     it("keeps the Marty mode sidebar card and full label stable after block drops", async () => {
         const { browser, page, errors } = await openPage("/editor.html?mode=edit");

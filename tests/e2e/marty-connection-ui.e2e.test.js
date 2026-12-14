@@ -252,6 +252,27 @@ describe('Marty connection UI', () => {
         expect(raft.__disconnectedUnsubscribed).toBe(true);
     });
 
+    it('stops monitoring Marty and ignores pending disconnects when the editor closes', async () => {
+        const button = createConnectionButton();
+        const raft = createMartyRaft();
+        const readBattery = vi.spyOn(raft, 'getBatteryStrength');
+        window.applicationManager.connectedRaftsContext = [raft];
+        window.applicationManager.disconnectGeneric = vi.fn();
+
+        UI.setupMartyConnectionButton(button, raft);
+        button.onclick();
+        const pageHide = window.addEventListener.mock.calls.find(([name]) => name === 'pagehide')[1];
+        pageHide();
+
+        // The confirmation poll can finish after the host has opened a new editor.
+        window.applicationManager.connectedRaftsContext = [];
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(raft.__disconnectedUnsubscribed).toBe(true);
+        expect(window.removeEventListener).toHaveBeenCalledWith('pagehide', pageHide);
+        expect(readBattery).not.toHaveBeenCalled();
+        expect(window.martyManager.removeMarty).not.toHaveBeenCalled();
+    });
+
     it('switches from Sprite mode to Marty mode after Marty connects', () => {
         const button = createConnectionButton();
         button.onclick = vi.fn();
