@@ -66,7 +66,14 @@ async function waitForEditorReady(page) {
 }
 
 async function createProjectFromHome(page) {
+  // The standalone fixture has no favicon. Keep automatic browser requests out of the error assertions.
+  await page.setRequestInterception(true);
+  page.on("request", request => request.url() === HOST + "/favicon.ico"
+    ? request.respond({ status: 204 })
+    : request.continue());
   await page.goto(`${HOST}/404.html`, { waitUntil: "load", timeout: 30_000 });
+  // The host page localizes its title asynchronously. Let it finish before replacing the DOM.
+  await page.waitForFunction(() => document.getElementById("not-found-title").textContent);
   await page.setContent('<object id="blocks-jr" type="text/html" data="/home.html?place=home"></object>');
   await page.waitForFunction(
     () => Boolean(
@@ -153,6 +160,61 @@ async function replaceEditorObject(page, projectId) {
 }
 
 describe("project persistence across host-style unmount", () => {
+  it(
+    "opens a project without queuing a scroll snapshot behind a pending native save",
+    async () => {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message || String(error)));
+
+      try {
+        const projectId = await createProjectFromHome(page);
+        expect(await saveCurrentProject(page)).toBe(true);
+        await page.evaluate(() => {
+          const object = document.getElementById("blocks-jr");
+          sessionStorage.removeItem("scratchjr.home.scrollTop");
+          window.nativeWrites = 0;
+          object.addEventListener("load", () => {
+            object.contentWindow.applicationManager = {
+              isPhoneApp: () => true,
+              loadFileFromDeviceLocalStorage: async () => null,
+              saveFileOnDeviceLocalStorage() {
+                window.nativeWrites++;
+                if (window.nativeWrites > 1) return Promise.resolve(true);
+                return new Promise(resolve => { window.finishSnapshot = resolve; });
+              },
+            };
+          }, { once: true });
+          object.data = "/home.html?place=home&reopen=1";
+        });
+        await page.waitForFunction(id => {
+          const home = document.getElementById("blocks-jr").contentDocument;
+          return window.finishSnapshot && home?.getElementById(id)?.querySelector(".card-action-open");
+        }, { timeout: 30_000 }, projectId);
+
+        await page.evaluate(id => {
+          const home = document.getElementById("blocks-jr").contentDocument;
+          home.getElementById(id).querySelector(".card-action-open").click();
+        }, projectId);
+        await page.waitForFunction(() =>
+          document.getElementById("blocks-jr").contentWindow.location.pathname === "/editor.html"
+        );
+        const result = await page.evaluate(async () => {
+          document.getElementById("blocks-jr").remove();
+          window.finishSnapshot(true);
+          // Allow the native reply and any queued save to run before checking the count.
+          await new Promise(resolve => setTimeout(resolve, 0));
+          return { writes: window.nativeWrites, scroll: sessionStorage.getItem("scratchjr.home.scrollTop") };
+        });
+        expect(result).toEqual({ writes: 1, scroll: "0" });
+        expect(errors).toEqual([]);
+      } finally {
+        await page.close().catch(() => {});
+      }
+    },
+    120_000
+  );
+
   it(
     "persists a recent edit when the embedding host removes the editor document",
     async () => {

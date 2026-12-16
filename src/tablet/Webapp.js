@@ -5,6 +5,11 @@
 
 import WebappInterface from "../webapp-interface/WebappInterface";
 
+// The project list scrolls within this tab. Writing its position into the
+// project database queues a full snapshot immediately before navigation.
+const HOME_SCROLL_FILE = "homescroll.sjr";
+const HOME_SCROLL_KEY = "scratchjr.home.scrollTop";
+
 let mediacounter = 0;
 
 export default class Webapp {
@@ -149,18 +154,40 @@ export default class Webapp {
     }
   }
 
-  static async getfile(str, fcn) {
-    var result = await WebappInterface.io_getfile(str);
+  static async getfile(name, fcn) {
+    let result;
+    if (name === HOME_SCROLL_FILE) {
+      let scrollTop = 0;
+      try {
+        scrollTop = Number(window.sessionStorage.getItem(HOME_SCROLL_KEY));
+      } catch {
+        // The list can open at the top if storage is unavailable.
+      }
+      result = btoa(String(Number.isFinite(scrollTop) ? scrollTop : 0));
+    } else {
+      result = await WebappInterface.io_getfile(name);
+    }
     if (fcn) {
       fcn(result);
     }
   }
 
-  static setfile(name, str, fcn) {
-    var result = WebappInterface.io_setfile({
-      name: name,
-      contents: btoa(str),
-    });
+  static async setfile(name, str, fcn) {
+    let result = null;
+    if (name === HOME_SCROLL_FILE) {
+      try {
+        window.sessionStorage.setItem(HOME_SCROLL_KEY, String(str));
+        result = name;
+      } catch {
+        // Remembering the scroll position is optional. Continue navigation.
+      }
+    } else {
+      try {
+        result = await WebappInterface.io_setfile({ name, contents: btoa(str) });
+      } catch (error) {
+        console.warn("Webapp setfile failed:", error);
+      }
+    }
     if (fcn) {
       fcn(result);
     }
