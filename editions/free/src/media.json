@@ -248,6 +248,7 @@
         {"md5":"Cloud1.svg","width":238,"height":149,"ext":"svg","name":"Cloud","order":"characters,07 weather","tags":["characters","07 weather"]},
         {"md5":"Thundercloud.svg","width":344,"height":270,"ext":"svg","name":"Storm Cloud","order":"characters,07 weather","tags":["characters","07 weather"]},
         {"md5":"Tornado.svg","width":256,"height":328,"ext":"svg","name":"Tornado","order":"characters,07 weather","tags":["characters","07 weather"]},
+        {"md5":"Snowball.svg","width":128,"height":128,"ext":"svg","name":"Snowball","order":"characters,07 weather","tags":["characters","07 weather"]},
 
         {"md5":"Barn.svg","width":594,"height":380,"ext":"svg","name":"Barn","order":"characters,08 buildings","tags":["characters","08 buildings "]},
         {"md5":"Fort.svg","width":576,"height":452,"ext":"svg","name":"Fort","order":"characters,08 buildings","tags":["characters","08 buildings"]},
